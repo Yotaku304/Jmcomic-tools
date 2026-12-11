@@ -63,7 +63,24 @@ def emit(**event):
 
 
 def log(msg):
-    emit(type='log', message=str(msg))
+    emit(type='log', message=redact(str(msg)))
+
+
+def redact(text):
+    """Strip credential values out of text bound for the session log.
+
+    Error messages and tracebacks can echo a config mapping that carries the
+    account credentials. The helper never prints them on purpose, but a
+    dependency's exception might, and everything the helper emits is recorded in
+    the session.
+    """
+    if not text:
+        return text
+    cleaned = text
+    for secret in (os.environ.get('JM_PASSWORD'), os.environ.get('JM_USERNAME')):
+        if secret and len(secret) >= 3:
+            cleaned = cleaned.replace(secret, '***')
+    return cleaned
 
 
 def missing_modules():
@@ -657,7 +674,11 @@ def main():
     try:
         args.func(args)
     except Exception as exc:  # noqa: BLE001
-        emit(type='error', message=str(exc), traceback=traceback.format_exc())
+        emit(
+            type='error',
+            message=redact(str(exc)),
+            traceback=redact(traceback.format_exc()),
+        )
         return 1
     return 0
 
