@@ -1,0 +1,45 @@
+{
+  "name": "@yotaku/jmcomic-tools",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Download JMComic albums and favorites, and convert image folders to PDF, as DeepSeek Harness (DSH) tools. Fully AI-generated.",
+  "icon": "icon.png",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.png"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "python",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.png",
+    "icon-180.png",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "dsh": ">=0.2.0"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "jmcomic",
+    "pdf",
+    "download"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Yotaku304/Jmcomic-tools.git"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

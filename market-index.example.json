@@ -1,0 +1,61 @@
+{
+  "format": 1,
+  "title": {
+    "en": "My DSH plugins",
+    "zh": "我的 DSH 插件"
+  },
+  "description": {
+    "en": "A small index of locally published DeepSeek Harness plugins.",
+    "zh": "本地发布的一小组 DeepSeek Harness 插件。"
+  },
+  "metadata": {
+    "categories": {
+      "download": {
+        "title": { "en": "Download", "zh": "下载" }
+      }
+    },
+    "labels": {
+      "python": {
+        "title": { "en": "Python", "zh": "Python" }
+      }
+    }
+  },
+  "plugins": [
+    {
+      "name": "@local/jmcomic-tools",
+      "title": {
+        "en": "JMComic tools",
+        "zh": "JMComic 工具"
+      },
+      "description": {
+        "en": "Download JMComic albums, export favorites, and convert image folders to PDF.",
+        "zh": "下载禁漫本子、导出收藏夹，并把图片文件夹转成 PDF。"
+      },
+      "icon": "./jmcomic-tools/icon.svg",
+      "author": "your-name",
+      "repository": {
+        "url": "https://github.com/your-name/jmcomic-tools",
+        "directory": ""
+      },
+      "metadata": {
+        "category": "download",
+        "keywords": ["jmcomic", "pdf", "download"],
+        "labels": ["python"]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1797000000,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/your-name/jmcomic-tools",
+            "commit": "0000000000000000000000000000000000000000"
+          },
+          "engines": {
+            "dsh": ">=0.2.0"
+          }
+        }
+      ]
+    }
+  ]
+}

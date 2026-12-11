@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "JMComic 工具",
+    "description": "适用于 DeepSeek Harness（DSH）的工具：下载禁漫本子与收藏夹，并把图片文件夹转成 PDF。全部由 AI 工具完成。",
+    "detail": "docs/DETAIL.md"
+  }
+}

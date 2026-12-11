@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "JMComic tools",
+    "description": "DeepSeek Harness (DSH) tools that download JMComic albums and favorites, and convert image folders to PDF. Entirely AI-generated.",
+    "detail": "docs/DETAIL.md"
+  }
+}
