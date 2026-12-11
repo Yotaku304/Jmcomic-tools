@@ -34,14 +34,17 @@ if os.path.isdir(VENDOR) and VENDOR not in sys.path:
 
 WEBP_EXT = ('.webp', '.jpg', '.jpeg', '.png')
 
-# jmcomic's own imports. Pillow is the only one with a compiled core; the rest
-# are pure Python and can be installed into a private directory at run time.
+# Everything jmcomic imports. Pillow is the only one a DSH runtime usually ships;
+# the rest are fetched into `vendor` on first use when they are missing.
 REQUIRED_MODULES = (
     ('jmcomic', 'jmcomic'),
     ('PIL', 'Pillow'),
     ('yaml', 'PyYAML'),
     ('Crypto', 'pycryptodome'),
     ('curl_cffi', 'curl-cffi'),
+    ('cffi', 'cffi'),
+    ('pycparser', 'pycparser'),
+    ('certifi', 'certifi'),
 )
 
 # Rule with a per-chapter directory: multi-chapter albums reuse image names
@@ -77,35 +80,53 @@ def missing_modules():
 
 
 def install_dependencies(packages):
-    """Install into a private directory under the plugin, never the host Python.
+    """Fetch the wheels into the plugin's own vendor directory.
 
-    The DSH runtime's own site-packages is not writable from a plugin, and
-    writing into it would change the host installation. `--target` keeps the
-    result beside the plugin so uninstalling removes it too.
+    `pip install --target` is avoided on purpose: it unpacks through the host's
+    temp directory, which is not writable from a plugin on Windows. Downloading
+    wheels first and unpacking them with `zipfile` needs no temp directory and
+    leaves the host Python untouched. `pip download` resolves wheels for the
+    running interpreter's platform, so the result matches this machine.
     """
+    import shutil
+    import tempfile
+    import zipfile
+
     target = os.path.join(HERE, 'vendor')
     os.makedirs(target, exist_ok=True)
-    argv = [
-        sys.executable, '-m', 'pip', 'install',
-        '--target', target,
-        '--disable-pip-version-check',
-        '--no-input',
-        '--timeout', '60',
-        '--retries', '3',
-        *packages,
-    ]
-    log('正在安装依赖：' + ' '.join(packages))
-    proc = subprocess.run(
-        argv,
-        capture_output=True,
-        text=True,
-        encoding='utf-8',
-        errors='replace',
-    )
-    if proc.returncode != 0:
-        detail = (proc.stderr or proc.stdout or '').strip().splitlines()
-        tail = detail[-6:] if detail else []
-        raise RuntimeError('依赖安装失败：' + ' / '.join(tail))
+
+    staging = tempfile.mkdtemp(prefix='jm-wheels-', dir=target)
+    try:
+        argv = [
+            sys.executable, '-m', 'pip', 'download',
+            '--dest', staging,
+            '--only-binary', ':all:',
+            '--disable-pip-version-check',
+            '--no-input',
+            '--timeout', '60',
+            '--retries', '3',
+            *packages,
+        ]
+        log('正在下载依赖：' + ' '.join(packages))
+        proc = subprocess.run(
+            argv, capture_output=True, text=True, encoding='utf-8', errors='replace',
+        )
+        wheels = [
+            os.path.join(staging, name)
+            for name in os.listdir(staging)
+            if name.endswith('.whl')
+        ]
+        if proc.returncode != 0 and not wheels:
+            detail = (proc.stderr or proc.stdout or '').strip().splitlines()
+            raise RuntimeError('依赖下载失败：' + ' / '.join(detail[-6:]))
+
+        for wheel in wheels:
+            with zipfile.ZipFile(wheel) as archive:
+                archive.extractall(target)
+            log('已解压 ' + os.path.basename(wheel))
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
     if target not in sys.path:
         sys.path.insert(0, target)
 

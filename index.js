@@ -35,14 +35,12 @@ const SETTINGS = {
 /** Interpreter candidates, in the order they are probed. */
 const PYTHON_CANDIDATES = [
   process.env.JM_PYTHON,
-  'python',
-  'python3',
-  process.env.DSH_NODE_EXECUTABLE
-    ? join(dirname(dirname(process.env.DSH_NODE_EXECUTABLE)), 'python', 'python.exe')
-    : null,
-  // The DSH runtime ships its own Python beside the app data directory.
+  // The DSH runtime's own Python comes first: it is guaranteed to exist wherever
+  // the plugin runs, and the helper can fill in any missing dependency itself.
   join(process.env.USERPROFILE || '', '.dsh', 'dsh-runtimes', 'dsh-primary-runtime',
     'dependencies', 'python', 'python.exe'),
+  'python',
+  'python3',
 ].filter(Boolean)
 
 let resolvedPython = null

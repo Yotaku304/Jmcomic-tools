@@ -3,14 +3,20 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 
-# Installed dependencies land here at run time
-python/vendor/PyYAML*/
-python/vendor/pycryptodome*/
-python/vendor/curl_cffi*/
-python/vendor/cffi*/
-python/vendor/pycparser*/
-python/vendor/certifi*/
+# Platform-specific dependencies fetched at run time into python/vendor.
+# Only jmcomic itself (pure Python) is committed; binaries would bind the
+# plugin to one OS and one Python version.
+python/vendor/certifi/
+python/vendor/cffi/
+python/vendor/Crypto/
+python/vendor/curl_cffi/
+python/vendor/curl_cffi.libs/
+python/vendor/pycparser/
+python/vendor/yaml/
+python/vendor/_yaml/
+python/vendor/_cffi_backend*
 python/vendor/*.dist-info/
+python/vendor/jm-wheels-*/
 
 # OS
 Thumbs.db
