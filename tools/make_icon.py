@@ -1,37 +1,70 @@
-"""Crop the plugin icon out of the supplied banner.
+"""Generate the plugin icon: an orange "JM" wordmark.
 
-The banner's left figure is the icon: it is cropped as-is, not redrawn. The
-source sits in the DSH attachment store, addressed by content hash.
+A solid rounded tile in the JMComic orange, with the letters in white so the
+mark stays legible at the 180px tile size the plugin market renders.
 """
 
 import os
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
-SRC = (r'C:\Users\Mika\.dsh\attachments\v1\objects\40'
-       r'\40b23a8f6753b1c4bd31070f739b81bb35901eb71c0971ca6db6f2b89cde5922')
+SIZE = 512
+SS = 4  # supersampling for smooth edges
+W = SIZE * SS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_DIR = os.path.dirname(HERE)
 
-# The card's own bounds inside the banner.
-CROP_BOX = (0, 0, 237, 263)
+# JMComic orange, plus a slightly deeper shade for the rim.
+ORANGE = (255, 140, 40, 255)
+ORANGE_DEEP = (226, 106, 18, 255)
+
+FONT_CANDIDATES = [
+    r'C:\Windows\Fonts\ariblk.ttf',
+    r'C:\Windows\Fonts\arialbd.ttf',
+    r'C:\Windows\Fonts\segoeuib.ttf',
+]
+
+
+def load_font(px):
+    for path in FONT_CANDIDATES:
+        if os.path.exists(path):
+            try:
+                return ImageFont.truetype(path, px)
+            except OSError:
+                continue
+    return ImageFont.load_default()
 
 
 def main():
-    im = Image.open(SRC).convert('RGBA')
-    card = im.crop(CROP_BOX)
+    img = Image.new('RGBA', (W, W), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
 
-    # Square canvas so the tile is not distorted: pad with transparency rather
-    # than stretching, keeping the artwork at its original aspect.
-    side = max(card.size)
-    square = Image.new('RGBA', (side, side), (0, 0, 0, 0))
-    square.paste(card, ((side - card.width) // 2, (side - card.height) // 2))
+    # Rounded tile
+    d.rounded_rectangle(
+        [4 * SS, 4 * SS, (SIZE - 4) * SS, (SIZE - 4) * SS],
+        radius=104 * SS,
+        fill=ORANGE,
+        outline=ORANGE_DEEP,
+        width=6 * SS,
+    )
 
-    icon = square.resize((512, 512), Image.LANCZOS)
+    # Letters sized to fill most of the tile, then centered on their own bbox so
+    # the optical weight looks even rather than the metrics deciding.
+    text = 'JM'
+    font = load_font(260 * SS)
+    left, top, right, bottom = d.textbbox((0, 0), text, font=font)
+    x = (W - (right - left)) / 2 - left
+    y = (W - (bottom - top)) / 2 - top
+
+    # Subtle drop shadow for depth at small sizes
+    d.text((x + 4 * SS, y + 6 * SS), text, font=font, fill=(150, 60, 0, 90))
+    d.text((x, y), text, font=font, fill=(255, 255, 255, 255))
+
+    icon = img.resize((SIZE, SIZE), Image.LANCZOS)
     icon_path = os.path.join(PLUGIN_DIR, 'icon.png')
     icon.save(icon_path)
 
-    tile = square.resize((180, 180), Image.LANCZOS)
+    tile = icon.resize((180, 180), Image.LANCZOS)
     tile_path = os.path.join(PLUGIN_DIR, 'icon-180.png')
     tile.save(tile_path)
 
