@@ -45,6 +45,16 @@ const PYTHON_CANDIDATES = [
 
 let resolvedPython = null
 
+/**
+ * Drop the cached interpreter so the next call probes again.
+ *
+ * The cache is module-level, so a hot reload that changes `pythonPath` would
+ * otherwise keep using the interpreter chosen by the previous generation.
+ */
+export function resetPythonCache() {
+  resolvedPython = null
+}
+
 function probePython(candidate) {
   return new Promise((done) => {
     let child
@@ -255,7 +265,13 @@ function assertHelper() {
 export function apply(ctx, rowConfig) {
   const settings = { ...SETTINGS, ...(rowConfig ?? {}) }
   const timeoutMs = Math.max(0, Number(settings.loginTimeoutSeconds ?? 60)) * 1000
-  if (settings.pythonPath) SETTINGS.pythonPath = settings.pythonPath
+
+  // A changed interpreter invalidates the cached choice, so a reload that edits
+  // pythonPath takes effect instead of reusing the previous generation's pick.
+  if (settings.pythonPath && settings.pythonPath !== SETTINGS.pythonPath) {
+    SETTINGS.pythonPath = settings.pythonPath
+    resetPythonCache()
+  }
 
   // Probing the interpreter costs a subprocess start, so it happens once and
   // only when a tool is actually called.
@@ -404,7 +420,9 @@ export function apply(ctx, rowConfig) {
     },
     async execute(args, exec) {
       assertHelper()
-      const argv = ['favorites', '--dir', settings.defaultDownloadDir || process.cwd()]
+      // Listing favorites reads the remote list only; no directory is written,
+      // so `--dir` is not passed.
+      const argv = ['favorites']
       if (args.category != null && String(args.category).trim()) {
         argv.push('--category', String(args.category).trim())
       }

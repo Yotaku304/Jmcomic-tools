@@ -305,7 +305,11 @@ def download_one(option, base_dir, album_id, claimed):
     ids = photo_ids(option, album)
     want = expected_pages(option, album)
 
-    before = set(claim_album_dirs(base_dir, ids, claimed))
+    # Folders this album already owns before we start. `find_album_dirs` only
+    # reports them: claiming here would add them to `claimed`, and the check
+    # after each attempt would then see no folders at all and report zero pages
+    # for an album that is already complete on disk.
+    before = set(find_album_dirs(base_dir, ids, set()))
 
     last_err = None
     for attempt in range(MAX_ATTEMPTS):
@@ -318,7 +322,9 @@ def download_one(option, base_dir, album_id, claimed):
 
         # The downloader swallows per-image exceptions, so success is decided
         # by counting files rather than by the absence of a raised error.
-        names = claim_album_dirs(base_dir, ids, claimed)
+        # Folders seen before this call stay attributable to this album even
+        # though `claimed` may already list them from an earlier album.
+        names = sorted(set(claim_album_dirs(base_dir, ids, claimed)) | before)
         got = sum(count_images(os.path.join(base_dir, n)) for n in names)
         if want and got >= want:
             return {
@@ -333,7 +339,7 @@ def download_one(option, base_dir, album_id, claimed):
         log(f'本子 {album_id}：第 {attempt + 1} 次尝试后 {got}/{want} 张')
         time.sleep(RETRY_SLEEP)
 
-    names = claim_album_dirs(base_dir, ids, claimed)
+    names = sorted(set(claim_album_dirs(base_dir, ids, claimed)) | before)
     got = sum(count_images(os.path.join(base_dir, n)) for n in names)
     return {
         'albumId': str(album_id),
@@ -367,8 +373,15 @@ def images_of(folder):
 
 
 def images_recursive(folder):
+    """Collect a folder's images in reading order.
+
+    Chapter subfolders come first, sorted by their leading number, and the
+    folder's own loose images follow. A folder that mixes both is not produced
+    by this plugin (each chapter gets its own subdirectory), but when it does
+    happen the loose pages belong after the chapters rather than interleaved.
+    """
     ordered = []
-    chapters = [d for d in list_dirs(folder)]
+    chapters = list_dirs(folder)
     if chapters:
         for name in sorted(chapters, key=_chapter_sort_key):
             ordered.extend(images_of(os.path.join(folder, name)))
@@ -402,19 +415,21 @@ def prune_empty_dirs(folder):
     """Remove empty subdirectories left by a chapter whose name was blank.
 
     A chapter with no name makes the directory rule emit a bare "N-" segment,
-    which lands as an empty sibling of the real chapter folder.
+    which lands as an empty sibling of the real chapter folder. The walk is
+    bottom-up so a nested empty chain (`1-empty/deeper/`) collapses too.
     """
     removed = []
     if not os.path.isdir(folder):
         return removed
-    for name in list_dirs(folder):
-        path = os.path.join(folder, name)
-        try:
-            if not os.listdir(path):
-                os.rmdir(path)
-                removed.append(name)
-        except OSError:
-            pass
+    for root, dirs, _files in os.walk(folder, topdown=False):
+        for name in dirs:
+            path = os.path.join(root, name)
+            try:
+                if not os.listdir(path):
+                    os.rmdir(path)
+                    removed.append(os.path.relpath(path, folder))
+            except OSError:
+                pass
     return removed
 
 
@@ -580,14 +595,37 @@ def cmd_folders(args):
 
 def cmd_pdf(args):
     ensure_dependencies()
-    base_dir = os.path.abspath(args.dir)
+    requested = os.path.abspath(args.dir)
+
+    # A missing path is an error, not an empty result: reporting "no images"
+    # for a directory that does not exist reads as a successful run.
+    if not os.path.isdir(requested):
+        raise RuntimeError(f'目录不存在：{requested}')
+
+    base_dir = requested
     targets = []
     if args.recursive:
         targets = list_dirs(base_dir)
+        if not targets:
+            raise RuntimeError(f'目录下没有子文件夹：{base_dir}')
     else:
+        # Treat the argument as one album folder. If it holds subfolders that
+        # themselves contain images, converting it as a single album would
+        # silently merge several albums into one PDF, so ask for `recursive`.
         name = os.path.basename(base_dir.rstrip('\\/'))
+        parent = os.path.dirname(base_dir.rstrip('\\/'))
+        sub_albums = [
+            d for d in list_dirs(base_dir)
+            if images_of(os.path.join(base_dir, d))
+        ]
+        if len(sub_albums) >= 2:
+            raise RuntimeError(
+                f'该目录下有 {len(sub_albums)} 个子文件夹含图片，'
+                '看起来是多个本子的父目录。请加 recursive=true 逐个转换，'
+                '否则会被合并成一个 PDF。'
+            )
         if name:
-            base_dir = os.path.dirname(base_dir.rstrip('\\/'))
+            base_dir = parent
             targets = [name]
 
     results = []
