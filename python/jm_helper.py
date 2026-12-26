@@ -553,8 +553,9 @@ def cmd_download(args):
 
 
 def cmd_favorites(args):
-    base_dir = os.path.abspath(args.dir)
-    os.makedirs(base_dir, exist_ok=True)
+    # Listing favorites reads the remote list only, so a working directory is
+    # only needed to build the option; nothing is written.
+    base_dir = os.path.abspath(args.dir or os.getcwd())
     option = make_option(base_dir)
 
     ids = favorite_ids(option, category=args.category, limit=args.limit)
@@ -683,7 +684,8 @@ def main():
     p_dl.set_defaults(func=cmd_download)
 
     p_fav = sub.add_parser('favorites')
-    p_fav.add_argument('--dir', required=True)
+    # Listing favorites reads the remote list only; no directory is written.
+    p_fav.add_argument('--dir', default=None)
     p_fav.add_argument('--category', default=None)
     p_fav.add_argument('--limit', type=int, default=None)
     p_fav.set_defaults(func=cmd_favorites)
