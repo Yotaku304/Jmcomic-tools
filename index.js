@@ -14,6 +14,8 @@ import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { defineTool } from './lib/define-tool.js'
+import { effectiveCredentials } from './lib/credentials.js'
+import { createHandler, ROUTE_PREFIX } from './lib/settings-api.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const HELPER = join(HERE, 'python', 'jm_helper.py')
@@ -130,15 +132,22 @@ async function resolvePython() {
 
 /** Run the helper and collect its JSON lines. */
 function runHelper(config, argv, signal, timeoutMs) {
+  // The account saved in the settings page wins over the process environment,
+  // so a change there applies to the next call without a reinstall.
+  const stored = effectiveCredentials()
+  const env = {
+    ...process.env,
+    PYTHONIOENCODING: 'utf-8',
+    PYTHONUTF8: '1',
+  }
+  if (stored.username) env.JM_USERNAME = stored.username
+  if (stored.password) env.JM_PASSWORD = stored.password
+
   return new Promise((resolvePromise, rejectPromise) => {
     const child = spawn(config.pythonPath || 'python', [HELPER, ...argv], {
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
-      env: {
-        ...process.env,
-        PYTHONIOENCODING: 'utf-8',
-        PYTHONUTF8: '1',
-      },
+      env,
     })
 
     const events = []
@@ -279,6 +288,20 @@ export function apply(ctx, rowConfig) {
     const pythonPath = await resolvePython()
     return runHelper({ pythonPath }, argv, signal, extraTimeout ?? timeoutMs)
   }
+
+  // The settings card talks to these routes. `webServer` is optional: a
+  // deployment without an HTTP server still gets the tools, just no card.
+  ctx.inject(['webServer'], (scoped) => {
+    scoped.effect(
+      () => scoped.webServer.register({
+        kind: 'prefix',
+        path: ROUTE_PREFIX,
+        auth: 'required',
+        handler: createHandler(),
+      }),
+      'jmcomic-tools: settings routes',
+    )
+  })
 
   ctx.tools.register(defineTool({
     name: 'jm_album_info',
